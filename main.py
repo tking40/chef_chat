@@ -62,7 +62,7 @@ def ask_llm(recipe, question, message_history):
     ] + message_history + [{"role": "user", "content": question}]
     
     response = completion(
-        model="gpt-3.5-turbo",
+        model="gpt-4o-mini",
         messages=messages,
         api_key=os.getenv("OPENAI_API_KEY")
     )
