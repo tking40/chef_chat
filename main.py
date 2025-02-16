@@ -1,0 +1,117 @@
+import argparse
+import os
+import time
+import sounddevice as sd
+import numpy as np
+from scipy.io.wavfile import write
+import whisper
+from litellm import completion
+import pyttsx3
+from dotenv import load_dotenv
+import requests  # Add this import at the top
+from bs4 import BeautifulSoup  # Add this import at the top
+from gtts import gTTS
+
+load_dotenv()
+
+# Initialize text-to-speech engine
+engine = pyttsx3.init()
+
+def read_recipe(file_path):
+    """Read and return the content of the recipe file or fetch from URL"""
+    if file_path.startswith("http://") or file_path.startswith("https://"):
+        response = requests.get(file_path)
+        response.raise_for_status()  # Raise an error for bad responses
+        
+        # Use BeautifulSoup to parse the HTML and extract text
+        soup = BeautifulSoup(response.content, 'html.parser')
+        # Extract the main content (you may need to adjust the selector based on the webpage structure)
+        recipe_text = soup.get_text(separator='\n', strip=True)
+        return recipe_text
+    else:
+        with open(file_path, 'r') as file:
+            return file.read()
+
+def record_audio(duration=5, fs=44100):
+    """Record audio from microphone for given duration"""
+    print("Listening...")
+    recording = sd.rec(int(duration * fs), samplerate=fs, channels=1)
+    sd.wait()
+    write("input.wav", fs, recording)
+    return "input.wav"
+
+def transcribe_audio(file_path):
+    """Transcribe audio to text using Whisper"""
+    model = whisper.load_model("base")
+    result = model.transcribe(file_path)
+    return result["text"]
+
+def ask_llm(recipe, question, message_history):
+    """Query LiteLLM with the recipe context and maintain message history"""
+    # Set up system prompt
+    system_prompt = f"""
+    You are a helpful cooking assistant. The user is working with the following recipe:
+    {recipe}
+    Respond concisely and helpfully to their questions about ingredients, steps, substitutions, or cooking times. Do NOT provide more than 1 step at a time unless asked to. Keep responses minimal.
+    """
+    messages = [
+        {
+            "role": "system",
+            "content": system_prompt
+        }
+    ] + message_history + [{"role": "user", "content": question}]
+    
+    response = completion(
+        model="gpt-3.5-turbo",
+        messages=messages,
+        api_key=os.getenv("OPENAI_API_KEY")
+    )
+    
+    return response.choices[0].message['content']
+
+def speak(text):
+    """Convert text to speech using gTTS for more natural sound"""
+    tts = gTTS(text=text, lang='en')
+    tts.save("response.mp3")
+    os.system("afplay response.mp3")  # Use 'afplay' on macOS
+
+def main():
+    parser = argparse.ArgumentParser(description="Recipe Voice Assistant")
+    parser.add_argument("recipe_file", help="Path to recipe text file")
+    args = parser.parse_args()
+
+    # Read recipe file
+    recipe = read_recipe(args.recipe_file)
+    print("Recipe loaded successfully!")
+    
+    message_history = []  # Initialize message history
+    
+    try:
+        while True:
+            input("Press Enter to start listening...")  # Wait for key press
+            # Record and transcribe audio
+            audio_file = record_audio(duration=5)
+            question = transcribe_audio(audio_file)
+            
+            if "exit" in question.lower():
+                print("Goodbye!")
+                break
+                
+            print(f"Question: {question}")
+            
+            # Get LLM response
+            response = ask_llm(recipe, question, message_history)
+            print(f"Answer: {response}")
+            
+            # Speak the response
+            speak(response)
+            
+            # Update message history
+            message_history.append({"role": "user", "content": question})
+            message_history.append({"role": "assistant", "content": response})
+            
+    except KeyboardInterrupt:
+        print("\nExiting...")
+
+if __name__ == "__main__":
+    main()

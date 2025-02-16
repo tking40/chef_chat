@@ -1,0 +1,6 @@
+sounddevice
+scipy
+whisper
+litellm
+pyttsx3
+python-dotenv
