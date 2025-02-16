@@ -40,9 +40,9 @@ def record_audio(duration=5, fs=44100):
     write("input.wav", fs, recording)
     return "input.wav"
 
-def transcribe_audio(file_path):
+def transcribe_audio(file_path, model_size="base"):
     """Transcribe audio to text using Whisper"""
-    model = whisper.load_model("base")
+    model = whisper.load_model(model_size)
     result = model.transcribe(file_path)
     return result["text"]
 
@@ -68,16 +68,28 @@ def ask_llm(recipe, question, message_history):
     )
     
     return response.choices[0].message['content']
-
-def speak(text):
-    """Convert text to speech using gTTS for more natural sound"""
+def speak(text, speed=1.5):
+    """Convert text to speech using gTTS for more natural sound
+    
+    Args:
+        text (str): Text to convert to speech
+        speed (float): Playback speed multiplier (0.5 = half speed, 2.0 = double speed)
+    """
     tts = gTTS(text=text, lang='en')
     tts.save("response.mp3")
-    os.system("afplay response.mp3")  # Use 'afplay' on macOS
+    # Use 'afplay' on macOS with speed control
+    os.system(f"afplay -r {speed} response.mp3")
 
 def main():
     parser = argparse.ArgumentParser(description="Recipe Voice Assistant")
     parser.add_argument("recipe_file", help="Path to recipe text file")
+    parser.add_argument("--duration", type=int, default=5,
+                       help="Recording duration in seconds")
+    parser.add_argument("--model", default="base",
+                       choices=["tiny", "base", "small", "medium", "large"],
+                       help="Whisper model size")
+    parser.add_argument("--history-length", type=int, default=6,
+                       help="Number of messages to keep in history")
     args = parser.parse_args()
 
     # Read recipe file
@@ -90,8 +102,8 @@ def main():
         while True:
             input("Press Enter to start listening...")  # Wait for key press
             # Record and transcribe audio
-            audio_file = record_audio(duration=5)
-            question = transcribe_audio(audio_file)
+            audio_file = record_audio(duration=args.duration)
+            question = transcribe_audio(audio_file, model_size=args.model)
             
             if "exit" in question.lower():
                 print("Goodbye!")
@@ -106,9 +118,11 @@ def main():
             # Speak the response
             speak(response)
             
-            # Update message history
+            # Update message history with length limit
             message_history.append({"role": "user", "content": question})
             message_history.append({"role": "assistant", "content": response})
+            if len(message_history) > args.history_length * 2:  # Multiply by 2 since each QA adds 2 messages
+                message_history = message_history[-args.history_length * 2:]
             
     except KeyboardInterrupt:
         print("\nExiting...")
