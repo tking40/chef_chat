@@ -40,7 +40,7 @@ def transcribe_audio(file_path, model):
     result = model.transcribe(file_path)
     return result["text"]
 
-def ask_llm(recipe, question, message_history):
+def ask_llm(recipe, question, message_history, llm_model="gpt-4o-mini"):
     """Query LiteLLM with the recipe context and maintain message history"""
     # Set up system prompt
     system_prompt = f"""
@@ -54,13 +54,13 @@ def ask_llm(recipe, question, message_history):
             "content": system_prompt
         }
     ] + message_history + [{"role": "user", "content": question}]
-    
+
     response = completion(
-        model="gpt-4o-mini",
+        model=llm_model,
         messages=messages,
         api_key=os.getenv("OPENAI_API_KEY")
     )
-    
+
     return response.choices[0].message['content']
 def speak(text, speed=1.5):
     """Convert text to speech using gTTS for more natural sound
@@ -79,9 +79,12 @@ def main():
     parser.add_argument("recipe_file", help="Path to recipe text file")
     parser.add_argument("--duration", type=int, default=5,
                        help="Recording duration in seconds")
-    parser.add_argument("--model", default="base",
+    parser.add_argument("--whisper-model", default="base",
                        choices=["tiny", "base", "small", "medium", "large"],
                        help="Whisper model size")
+    parser.add_argument("--llm-model", default="gpt-4o-mini",
+                       choices=["gpt-4o-mini", "gpt-4", "gpt-3.5-turbo", "claude-3-haiku-20240307", "claude-3-sonnet-20240229"],
+                       help="LLM model to use for responses")
     parser.add_argument("--history-length", type=int, default=6,
                        help="Number of messages to keep in history")
     args = parser.parse_args()
@@ -91,8 +94,8 @@ def main():
     print("Recipe loaded successfully!")
 
     # Load Whisper model once for reuse
-    print(f"Loading Whisper model ({args.model})...")
-    whisper_model = whisper.load_model(args.model)
+    print(f"Loading Whisper model ({args.whisper_model})...")
+    whisper_model = whisper.load_model(args.whisper_model)
     print("Whisper model loaded successfully!")
 
     message_history = []  # Initialize message history
@@ -111,7 +114,7 @@ def main():
             print(f"Question: {question}")
             
             # Get LLM response
-            response = ask_llm(recipe, question, message_history)
+            response = ask_llm(recipe, question, message_history, args.llm_model)
             print(f"Answer: {response}")
             
             # Speak the response
