@@ -38,9 +38,8 @@ def record_audio(duration=5, fs=44100):
     write("input.wav", fs, recording)
     return "input.wav"
 
-def transcribe_audio(file_path, model_size="base"):
+def transcribe_audio(file_path, model):
     """Transcribe audio to text using Whisper"""
-    model = whisper.load_model(model_size)
     result = model.transcribe(file_path)
     return result["text"]
 
@@ -93,7 +92,12 @@ def main():
     # Read recipe file
     recipe = read_recipe(args.recipe_file)
     print("Recipe loaded successfully!")
-    
+
+    # Load Whisper model once for reuse
+    print(f"Loading Whisper model ({args.model})...")
+    whisper_model = whisper.load_model(args.model)
+    print("Whisper model loaded successfully!")
+
     message_history = []  # Initialize message history
     
     try:
@@ -101,7 +105,7 @@ def main():
             input("Press Enter to start listening...")  # Wait for key press
             # Record and transcribe audio
             audio_file = record_audio(duration=args.duration)
-            question = transcribe_audio(audio_file, model_size=args.model)
+            question = transcribe_audio(audio_file, whisper_model)
             
             if "exit" in question.lower():
                 print("Goodbye!")
