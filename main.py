@@ -4,6 +4,7 @@ import sounddevice as sd
 from scipy.io.wavfile import write
 import whisper
 from litellm import completion
+import warnings
 
 from dotenv import load_dotenv
 import requests  # Add this import at the top
@@ -11,6 +12,9 @@ from bs4 import BeautifulSoup  # Add this import at the top
 from gtts import gTTS
 
 load_dotenv()
+
+# Suppress the FP16 warning from Whisper
+warnings.filterwarnings("ignore", message="FP16 is not supported on CPU; using FP32 instead")
 
 def read_recipe(file_path):
     """Read and return the content of the recipe file or fetch from URL"""
@@ -46,7 +50,7 @@ def ask_llm(recipe, question, message_history, llm_model="gpt-4o-mini"):
     system_prompt = f"""
     You are a helpful cooking assistant. The user is working with the following recipe:
     {recipe}
-    Respond concisely and helpfully to their questions about ingredients, steps, substitutions, or cooking times. Do NOT provide more than 1 step at a time unless asked to. Keep responses minimal.
+    Respond very concisely and helpfully to their questions about ingredients, steps, substitutions, or cooking times. Do NOT provide more than 1 step at a time unless asked to. Keep responses minimal.
     """
     messages = [
         {
@@ -77,13 +81,13 @@ def speak(text, speed=1.5):
 def main():
     parser = argparse.ArgumentParser(description="Recipe Voice Assistant")
     parser.add_argument("recipe_file", help="Path to recipe text file")
-    parser.add_argument("--duration", type=int, default=5,
+    parser.add_argument("--duration", type=int, default=3,
                        help="Recording duration in seconds")
     parser.add_argument("--whisper-model", default="base",
                        choices=["tiny", "base", "small", "medium", "large"],
                        help="Whisper model size")
-    parser.add_argument("--llm-model", default="gpt-4o-mini",
-                       choices=["gpt-4o-mini", "gpt-4", "gpt-3.5-turbo", "claude-3-haiku-20240307", "claude-3-sonnet-20240229"],
+    parser.add_argument("--llm-model", default="gpt-5-nano-2025-08-07",
+                       choices=["gpt-4o-mini", "gpt-4", "gpt-3.5-turbo", "gpt-5-nano-2025-08-07", "claude-3-sonnet-20240229"],
                        help="LLM model to use for responses")
     parser.add_argument("--history-length", type=int, default=6,
                        help="Number of messages to keep in history")
