@@ -4,16 +4,13 @@ import sounddevice as sd
 from scipy.io.wavfile import write
 import whisper
 from litellm import completion
-import pyttsx3
+
 from dotenv import load_dotenv
 import requests  # Add this import at the top
 from bs4 import BeautifulSoup  # Add this import at the top
 from gtts import gTTS
 
 load_dotenv()
-
-# Initialize text-to-speech engine
-engine = pyttsx3.init()
 
 def read_recipe(file_path):
     """Read and return the content of the recipe file or fetch from URL"""
